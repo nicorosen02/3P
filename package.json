@@ -1,0 +1,61 @@
+{
+  "name": "tres-p",
+  "productName": "3P",
+  "version": "1.0.0",
+  "description": "Widget flotante con el dolar de Infobae, DolarHoy y Banco Nacion, actualizado cada 3 minutos",
+  "main": "src/main.js",
+  "author": "Nicolas Rosenberg",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nicorosen02/3P.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "iconos": "python3 scripts/gen-icons.py",
+    "test": "node test/parsers.test.js",
+    "build": "electron-builder --mac --publish never",
+    "build:win": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ar.nicolas.tresp",
+    "productName": "3P",
+    "files": ["src/**/*", "assets/**/*", "node_modules/**/*", "package.json"],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nicorosen02",
+        "repo": "3P"
+      }
+    ],
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.finance",
+      "target": ["dmg", "zip"],
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "artifactName": "3P-Setup-${version}.${ext}",
+      "shortcutName": "3P",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

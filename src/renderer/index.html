@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"
+    />
+    <title>3P</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-modo="boton" data-borde="der">
+    <!-- Guardado: solo una lengüeta pegada al borde. Se arrastra para subirla
+         y bajarla; un clic seco la vuelve a abrir. -->
+    <button id="pestana" class="pestana" type="button" title="Abrir 3P (arrastrá para moverla)">
+      <span id="pestanaFlecha" class="pestana__flecha">‹</span>
+    </button>
+
+    <!-- La píldora NO se va cuando el panel se abre: pasa a ser su cabecera,
+         en el mismo lugar de la pantalla. Asi el mismo clic abre y cierra. -->
+    <section id="marco" class="marco">
+      <div id="boton" class="boton" title="3P — clic para abrir y cerrar">
+        <button id="btnMinimizar" class="boton__min" type="button" title="Guardar en el borde">
+          ›
+        </button>
+        <span id="botonMarca" class="logo logo--3p">3P</span>
+        <span class="boton__valor">
+          <span id="botonPrecio" class="boton__precio">—</span>
+          <span id="botonEtiqueta" class="boton__etiqueta">sin datos</span>
+        </span>
+        <span id="botonPulso" class="boton__pulso" aria-hidden="true"></span>
+      </div>
+
+      <div id="fuentes" class="fuentes"></div>
+
+      <footer class="panel__pie">
+        <span id="actualizado" class="pie__actualizado">—</span>
+        <button id="btnRefrescar" class="pie__icono" type="button" title="Actualizar ahora">
+          ↻
+        </button>
+        <button id="btnGuardarBorde" class="pie__accion" type="button">Al borde</button>
+        <button id="btnEditarOrden" class="pie__accion" type="button">Editar</button>
+      </footer>
+
+      <div id="grip" class="grip" title="Arrastrar para ensanchar"></div>
+    </section>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

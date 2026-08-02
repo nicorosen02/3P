@@ -1,0 +1,760 @@
+/* 3P — widget flotante. La ventana es transparente: todo el aspecto (bordes
+   redondeados, sombra) se dibuja aca adentro, dejando MARGEN px de aire.
+
+   Tres estados, manejados con body[data-modo]: pestana | boton | panel. */
+
+:root {
+  --margen: 10px;
+  --fondo: rgba(16, 20, 26, 0.94);
+  --fondo-2: rgba(255, 255, 255, 0.04);
+  --borde: rgba(255, 255, 255, 0.1);
+  --texto: #e8edf4;
+  --tenue: #8b97a8;
+  --acento: #4ade80;
+  --sobre-acento: #06120a;
+  --violeta: #7c3aed;
+  --sube: #4ade80;
+  --baja: #f87171;
+  --sombra: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --radio: 12px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --fondo: rgba(252, 253, 255, 0.96);
+    --fondo-2: rgba(15, 23, 42, 0.04);
+    --borde: rgba(15, 23, 42, 0.1);
+    --texto: #0f172a;
+    --tenue: #64748b;
+    --acento: #15803d;
+    --sobre-acento: #f8fafc;
+    --violeta: #6d28d9;
+    --sube: #15803d;
+    --baja: #dc2626;
+    --sombra: 0 10px 28px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.1);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  padding: var(--margen);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+  color: var(--texto);
+  user-select: none;
+  cursor: default;
+}
+
+/* Solo se ve el estado activo. El atributo `hidden` no alcanza: cada bloque
+   trae su propio display y le ganaria. */
+#pestana,
+#marco {
+  display: none;
+}
+
+body[data-modo='pestana'] #pestana {
+  display: flex;
+}
+
+/* El marco esta en los dos estados: en "boton" es solo la pildora, y en
+   "panel" le crecen las filas abajo sin que la pildora se mueva. */
+body[data-modo='boton'] #marco,
+body[data-modo='panel'] #marco {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+body[data-modo='boton'] #fuentes,
+body[data-modo='boton'] .panel__pie,
+body[data-modo='boton'] .grip {
+  display: none;
+}
+
+body[data-modo='panel'] #marco {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+/* Ya como cabecera del panel: mismo alto y misma posicion que la pildora,
+   pero sin su propio contorno. */
+body[data-modo='panel'] .boton {
+  flex: none;
+  height: 42px;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* -------------------------------------------------------------- pestaña --- */
+
+/* La lengüeta ocupa TODA la ventana, sin margen ni sombra alrededor: cualquier
+   pixel de ventana que quede libre se ve como un halo claro contra el fondo. */
+body[data-modo='pestana'] {
+  padding: 0;
+}
+
+.pestana {
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--borde);
+  background: var(--fondo);
+  color: var(--tenue);
+  font-size: 14px;
+  cursor: grab;
+}
+
+.pestana:active {
+  cursor: grabbing;
+}
+
+body[data-borde='der'] .pestana {
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+}
+
+body[data-borde='izq'] .pestana {
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+}
+
+.pestana:hover {
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+.pestana__flecha {
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------- boton --- */
+
+.boton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  /* El lado donde vive el botón de guardar va casi sin aire: es el que se
+     busca contra el borde de la pantalla, y con 6px quedaba flotando adentro. */
+  padding: 0 2px 0 12px;
+  border: 1px solid var(--borde);
+  border-radius: 21px;
+  background: var(--fondo);
+  box-shadow: var(--sombra);
+  cursor: grab;
+}
+
+.boton:active {
+  cursor: grabbing;
+}
+
+/* El boton de guardar va del lado del borde al que se va a ir: asi abrir y
+   cerrar caen en el mismo punto de la pantalla. */
+.boton__min {
+  flex: none;
+  order: 2;
+  /* Casi tan alto como la píldora: es la acción que más se usa del colapsado. */
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  /* Se perdía contra la píldora: era del color tenue sobre un fondo casi
+     transparente y sin borde. Es la acción que más se usa del colapsado, así
+     que tiene que verse sin buscarla. */
+  border: 1px solid var(--borde);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--texto);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* En claro el blanco translúcido desaparece contra la píldora, que ya es casi
+   blanca: ahí el relleno tiene que ser oscuro. */
+@media (prefers-color-scheme: light) {
+  .boton__min {
+    background: rgba(15, 23, 42, 0.1);
+  }
+}
+
+body[data-borde='izq'] .boton {
+  padding: 0 12px 0 2px;
+}
+
+body[data-borde='izq'] .boton__min {
+  order: -1;
+}
+
+.boton__min:hover {
+  background: var(--baja);
+  color: #fff;
+}
+
+/* Se estira para empujar el boton de guardar contra el lado del borde, tanto
+   en la pildora como en el panel (que es mas ancho). */
+.boton__valor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.15;
+  overflow: hidden;
+}
+
+.boton__precio {
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.boton__etiqueta {
+  font-size: 9px;
+  color: var(--tenue);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+/* Latido tenue mientras se estan pidiendo los datos, del lado contrario al
+   boton de guardar para no pisarlo. */
+.boton__pulso {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--acento);
+  opacity: 0;
+}
+
+body[data-borde='izq'] .boton__pulso {
+  left: auto;
+  right: 6px;
+}
+
+body[data-cargando='1'] .boton__pulso {
+  animation: latido 1.1s ease-in-out infinite;
+}
+
+@keyframes latido {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* ---------------------------------------------------------------- panel --- */
+
+body[data-cargando='1'] #btnRefrescar {
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------- fuentes -- */
+
+.fuentes {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fuentes::-webkit-scrollbar {
+  width: 7px;
+}
+
+.fuentes::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgba(127, 140, 160, 0.3);
+}
+
+.fuente {
+  border-bottom: 1px solid var(--borde);
+}
+
+.fuente:last-child {
+  border-bottom: 0;
+}
+
+/* Fila de fuente: logo + nombre + el dolar de referencia de ese lugar. */
+.fuente__cab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 11px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fuente__cab:hover,
+.fuente[data-abierta='1'] .fuente__cab {
+  background: var(--fondo-2);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--fondo-2);
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.logo--3p {
+  background: var(--violeta);
+  color: #fff;
+}
+
+.fuente__nombre {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fuente__chev {
+  flex: none;
+  width: 8px;
+  color: var(--tenue);
+  font-size: 8px;
+  opacity: 0;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.fuente__cab:hover .fuente__chev,
+.fuente[data-abierta='1'] .fuente__chev {
+  opacity: 0.65;
+}
+
+.fuente[data-abierta='1'] .fuente__chev {
+  transform: rotate(90deg);
+}
+
+/* De cuando es el precio de esa fuente. */
+.fuente__hace {
+  flex: none;
+  font-size: 9px;
+  color: var(--tenue);
+  white-space: nowrap;
+}
+
+.fuente__precio {
+  flex: none;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.fuente__cuerpo {
+  padding: 0 11px 9px;
+}
+
+.fuente__nota {
+  padding: 0 0 5px;
+  font-size: 9.5px;
+  color: var(--tenue);
+  opacity: 0.8;
+}
+
+.fuente__nota--alerta {
+  color: var(--baja);
+  opacity: 1;
+}
+
+/* nombre | compra | venta */
+.fila {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2.5px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fila--titulos {
+  padding-bottom: 3px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tenue);
+  opacity: 0.75;
+}
+
+.fila__nombre {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fila__tag {
+  margin-left: 4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--fondo-2);
+  font-size: 8.5px;
+  color: var(--tenue);
+  vertical-align: middle;
+}
+
+.fila__num {
+  min-width: 58px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fila__num--compra {
+  font-weight: 500;
+  color: var(--tenue);
+}
+
+.fila__vacio {
+  color: var(--tenue);
+  opacity: 0.4;
+}
+
+.fila__var {
+  min-width: 44px;
+  text-align: right;
+  font-size: 9.5px;
+}
+
+.var--sube {
+  color: var(--sube);
+}
+
+.var--baja {
+  color: var(--baja);
+}
+
+.var--igual {
+  color: var(--tenue);
+}
+
+.fuente__error {
+  font-size: 10.5px;
+  color: var(--baja);
+  line-height: 1.35;
+}
+
+.fuente__vinculo {
+  margin-top: 6px;
+  font-size: 9.5px;
+  color: var(--tenue);
+  cursor: pointer;
+}
+
+.fuente__vinculo:hover {
+  color: var(--acento);
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- manual -- */
+
+.notas {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--borde);
+}
+
+.nota {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--tenue);
+}
+
+.manual__vacio {
+  padding: 2px 0 6px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--tenue);
+}
+
+.manual__editar {
+  margin-top: 7px;
+  padding: 3px 8px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tenue);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.manual__editar:hover {
+  color: var(--texto);
+  background: var(--fondo-2);
+}
+
+/* ----------------------------------------------------------------- orden -- */
+
+.orden {
+  padding: 8px 11px 10px;
+}
+
+.orden__ayuda {
+  padding-bottom: 6px;
+  font-size: 9.5px;
+  color: var(--tenue);
+}
+
+.orden__fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.orden__nombre {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orden__marca {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--fondo-2);
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tenue);
+}
+
+.orden__btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--texto);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.orden__btn:hover:not(:disabled) {
+  background: var(--fondo-2);
+}
+
+.orden__btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- editor -- */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor__titulo,
+.editor__texto {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  background: var(--fondo-2);
+  color: var(--texto);
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.45;
+  user-select: text;
+  cursor: text;
+}
+
+.editor__texto {
+  height: 150px;
+  resize: none;
+}
+
+.editor__texto:focus,
+.editor__titulo:focus {
+  outline: 1px solid var(--acento);
+}
+
+.editor__ayuda {
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--tenue);
+}
+
+.editor__acciones {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.boton-chico {
+  padding: 4px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tenue);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.boton-chico:hover {
+  color: var(--texto);
+  background: var(--fondo-2);
+}
+
+.boton-chico--fuerte {
+  border-color: transparent;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: 650;
+}
+
+.boton-chico--fuerte:hover {
+  background: var(--acento);
+  filter: brightness(1.08);
+}
+
+/* ------------------------------------------------------------------ pie --- */
+
+.panel__pie {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 6px 10px;
+  border-top: 1px solid var(--borde);
+  font-size: 10px;
+  color: var(--tenue);
+}
+
+.pie__actualizado {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pie__icono {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tenue);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pie__icono:hover {
+  background: rgba(127, 140, 160, 0.16);
+  color: var(--texto);
+}
+
+.pie__accion {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tenue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pie__accion:hover {
+  background: rgba(127, 140, 160, 0.16);
+  color: var(--texto);
+}
+
+/* Manija de la esquina: cambia el ancho (el alto lo manda el contenido). */
+.grip {
+  position: absolute;
+  right: var(--margen);
+  bottom: var(--margen);
+  width: 15px;
+  height: 15px;
+  cursor: ew-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 0 46%,
+    var(--tenue) 46% 54%,
+    transparent 54% 70%,
+    var(--tenue) 70% 78%,
+    transparent 78%
+  );
+  opacity: 0.4;
+  border-bottom-right-radius: var(--radio);
+}
+
+.grip:hover {
+  opacity: 0.9;
+}

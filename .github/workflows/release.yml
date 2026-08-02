@@ -1,0 +1,72 @@
+name: Release
+
+# Publica una version nueva de 3P. Se dispara al pushear un tag "vX.Y.Z":
+#
+#   npm version patch   (sube package.json y crea el tag)
+#   git push --follow-tags
+#
+# El job de Windows es el que importa: sube el instalador y el latest.yml que
+# leen las apps ya instaladas para actualizarse solas.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # crear el Release y subirle los archivos
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # El tag no define la version: electron-builder usa la de package.json.
+      # Si no coinciden, el Release sale con otro nombre y las apps instaladas
+      # no encuentran la actualizacion. Mejor frenar aca.
+      - name: El tag tiene que coincidir con package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "El tag es $tag y package.json dice $pkg. Corregi uno de los dos."
+            exit 1
+          fi
+
+      - run: npm test
+
+      - name: Compilar y publicar
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  mac:
+    # Va despues para no pelearse con el otro job creando el mismo Release.
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Compilar y publicar
+        run: npx electron-builder --mac --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Sin certificado de Apple: que no busque uno y falle el build.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
