@@ -121,7 +121,7 @@ el que uses).
 
 ```bash
 npm test        # parsers contra HTML real guardado en test/fixtures
-npm run iconos  # regenera assets/ (íconos de la app y de la barra de menú)
+npm run iconos  # regenera assets/ (íconos de la app y de las dos bandejas)
 ```
 
 Los sitios se leen con expresiones regulares acotadas, sin dependencias. Es la
@@ -136,13 +136,79 @@ Para revisar la interfaz sin abrir la app:
 npx electron scripts/captura.js   # deja un PNG de cada estado en capturas/
 ```
 
-## Empaquetar como .app
+## Instalar (para el que lo va a usar)
+
+Bajar el instalador de la última versión desde
+[Releases](https://github.com/nicorosen02/3P/releases/latest):
+
+- **Windows** — `3P-Setup-X.Y.Z.exe`. Se instala en la carpeta del usuario, así
+  que **no pide contraseña de administrador**, y arranca solo al terminar.
+- **macOS** — `3P-X.Y.Z.dmg` (Apple Silicon o Intel según el archivo).
+
+Las dos primeras veces el sistema va a desconfiar, porque la app **no está
+firmada** con un certificado de pago. No es un error, es el comportamiento
+esperado:
+
+| Sistema | Qué avisa | Cómo seguir |
+| --- | --- | --- |
+| Windows | "Windows protegió su PC" (SmartScreen) | **Más información** → **Ejecutar de todas formas** |
+| macOS | "No se puede abrir porque no se puede verificar al desarrollador" | Clic derecho en la app → **Abrir** → **Abrir** |
+
+Firmar la app sacaría el aviso, pero cuesta plata todos los años: certificado
+EV para Windows (unos USD 300/año) y Apple Developer (USD 99/año). Para
+repartirla entre conocidos no vale la pena.
+
+Una vez instalado, 3P **no aparece en la barra de tareas**: vive al lado del
+reloj, en el ícono `3P`. Si no se ve, está escondido en la flechita `^` de
+íconos ocultos — se puede arrastrar afuera para dejarlo fijo.
+
+### Actualizaciones
+
+En **Windows se actualiza solo**: cada 6 horas mira si hay una versión nueva en
+Releases, se la baja en segundo plano y la aplica la próxima vez que se abre la
+app. En el menú del ícono se ve en qué anda ("Estás al día", "Bajando 1.0.1…",
+"Reiniciar e instalar"). No hay que reinstalar nada a mano.
+
+En **macOS no hay auto-update**: `electron-updater` exige que la app esté
+firmada por Apple para aceptar el reemplazo. Ahí hay que bajar el `.dmg` nuevo.
+
+## Publicar una versión nueva
+
+El release lo compila GitHub Actions (`.github/workflows/release.yml`) cuando
+llega un tag `vX.Y.Z`. Compila Windows en un runner de Windows y macOS en uno de
+macOS, y sube todo al mismo Release.
 
 ```bash
-npm install --save-dev electron-builder
-npm run build       # macOS -> dist/
-npm run build:win   # Windows
+npm version patch        # sube package.json y crea el tag
+git push --follow-tags   # dispara el workflow
 ```
+
+El tag y la versión de `package.json` **tienen que coincidir**: el nombre del
+Release lo pone `package.json`, no el tag, y si difieren las apps instaladas
+buscan una versión que no existe. El workflow corta con un error si no coinciden.
+
+Para compilar en local, sin publicar:
+
+```bash
+npm run build       # macOS -> dist/
+npm run build:win   # Windows -> dist/3P-Setup-X.Y.Z.exe
+```
+
+`build:win` corre en una Mac (electron-builder se baja Wine solo para armar el
+instalador NSIS). Un detalle que muerde: **la arquitectura de Windows está
+clavada en `x64` en `package.json`**. Sin eso, electron-builder compila para la
+arquitectura de la máquina que buildea — en una Mac con chip M eso da un
+instalador `arm64` que **no arranca en una PC normal**, y el error recién
+aparece del otro lado. Con `x64` andan todas, incluso las Windows ARM, que
+emulan x64.
+
+Lo que sube al Release y para qué sirve:
+
+| Archivo | Para qué |
+| --- | --- |
+| `3P-Setup-X.Y.Z.exe` | El instalador que baja la gente |
+| `latest.yml` | El manifiesto que leen las apps instaladas para saber que hay versión nueva — **si falta, el auto-update no funciona** |
+| `.blockmap` | Permite bajar solo lo que cambió en vez de los 78 MB enteros |
 
 ## Estructura
 
@@ -151,8 +217,17 @@ src/main.js              proceso principal: 3 estados, arrastre, atajo, barra de
 src/sources.js           lectura y parseo de las tres páginas
 src/manual.js            parseo del mensaje que se carga a mano
 src/medidas.js           tamaños de la ventana (compartidos con el banco de pruebas)
+src/updater.js           auto-update contra GitHub Releases (solo Windows)
 src/preload.js           puente al renderer (contextIsolation activo)
 src/renderer/            interfaz: pestaña, botón y panel
 scripts/captura.js       banco de pruebas visual
+scripts/gen-icons.py     genera los íconos sin dependencias externas
 test/parsers.test.js     tests con HTML y mensajes reales
+.github/workflows/       compila y publica el Release al pushear un tag
 ```
+
+El ícono de la bandeja va por duplicado a propósito: macOS usa
+`trayTemplate.png` (glifo negro que el sistema invierte solo según el tema) y
+Windows usa `trayWin.png`, que lleva el logo entero con su fondo oscuro. En
+Windows no existe el modo template, así que el glifo negro de macOS
+desaparecería sobre la barra de tareas, que por defecto es oscura.

@@ -46,7 +46,12 @@
     },
     "win": {
       "icon": "assets/icon.png",
-      "target": ["nsis"]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
     },
     "nsis": {
       "artifactName": "3P-Setup-${version}.${ext}",
