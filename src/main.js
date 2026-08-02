@@ -10,6 +10,7 @@ const {
   shell,
   nativeImage,
   globalShortcut,
+  powerMonitor,
 } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -191,6 +192,25 @@ function componer() {
 
 function emitir() {
   if (win && !win.isDestroyed()) win.webContents.send('3p:estado', componer());
+  if (tray) tray.setToolTip(textoBandeja());
+}
+
+/**
+ * Lo mismo que muestra la pildora, pero en el tooltip de la bandeja: en
+ * Windows alcanza con posar el mouse en el icono para ver el precio.
+ */
+function textoBandeja() {
+  const fmt = (n) => (n == null ? null : n.toLocaleString('es-AR'));
+  for (const fuente of componer().fuentes) {
+    const item =
+      fuente.items.find((i) => i.nombre === fuente.predeterminado) || fuente.items[0];
+    if (!item || (item.venta == null && item.compra == null)) continue;
+    const compra = item.txtCompra || fmt(item.compra);
+    const venta = item.txtVenta || fmt(item.venta);
+    const precio = compra && venta ? `${compra} / ${venta}` : venta || compra;
+    return `3P — ${item.nombre} ${precio} (${fuente.titulo})`;
+  }
+  return '3P — cotizacion del dolar';
 }
 
 /**
@@ -409,6 +429,7 @@ function registrarIpc() {
   // Arrastre: el renderer manda coordenadas de pantalla del puntero y aca se
   // mueve la ventana por diferencia contra donde empezo.
   ipcMain.on('3p:mover-inicio', (_e, p) => {
+    if (!win) return;
     const [x, y] = win.getPosition();
     arrastre = { cursor: p, win: { x, y }, ancla: { ...anclaBoton } };
   });
@@ -450,6 +471,7 @@ function registrarIpc() {
 
   // La manija solo cambia el ANCHO: el alto lo manda el contenido.
   ipcMain.on('3p:redim-inicio', (_e, p) => {
+    if (!win) return;
     redim = { cursor: p, width: win.getBounds().width };
   });
   ipcMain.on('3p:redim', (_e, p) => {
@@ -492,6 +514,24 @@ if (!app.requestSingleInstanceLock()) {
 
     actualizar();
     timer = setInterval(actualizar, INTERVALO_MS);
+
+    // Al volver de una suspension (o desbloquear la pantalla) el precio quedo
+    // viejo: se refresca de una en vez de esperar al proximo ciclo.
+    const despertar = () => {
+      if (Date.now() - estado.ts > 60 * 1000) actualizar();
+    };
+    powerMonitor.on('resume', despertar);
+    powerMonitor.on('unlock-screen', despertar);
+
+    // Si cambia la geometria de pantallas (se desenchufa un monitor, cambia la
+    // resolucion), que la ventana no quede varada fuera de la vista.
+    const reencajar = () => {
+      if (!win || arrastre || redim) return;
+      anclaBoton = encajar(anclaBoton, BOTON);
+      aplicarModo(modo);
+    };
+    screen.on('display-removed', reencajar);
+    screen.on('display-metrics-changed', reencajar);
   });
 
   app.on('window-all-closed', () => {
