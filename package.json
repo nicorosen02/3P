@@ -39,7 +39,16 @@
     "mac": {
       "icon": "assets/icon.png",
       "category": "public.app-category.finance",
-      "target": ["dmg", "zip"],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["x64", "arm64"]
+        }
+      ],
       "extendInfo": {
         "LSUIElement": true
       }

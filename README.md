@@ -183,6 +183,16 @@ npm version patch        # sube package.json y crea el tag
 git push --follow-tags   # dispara el workflow
 ```
 
+El Release nace **en borrador**, y eso es a propósito: mientras esté en borrador
+nadie lo ve y las apps instaladas no se actualizan. Es la oportunidad de probar
+el `.exe` antes de que les llegue solo a todos. Cuando está probado:
+
+```bash
+gh release edit vX.Y.Z --draft=false
+```
+
+Recién ahí empieza a propagarse el auto-update.
+
 El tag y la versión de `package.json` **tienen que coincidir**: el nombre del
 Release lo pone `package.json`, no el tag, y si difieren las apps instaladas
 buscan una versión que no existe. El workflow corta con un error si no coinciden.
