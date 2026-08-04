@@ -430,32 +430,36 @@ function registrarIpc() {
   // mueve la ventana por diferencia contra donde empezo.
   ipcMain.on('3p:mover-inicio', (_e, p) => {
     if (!win) return;
-    const [x, y] = win.getPosition();
-    arrastre = { cursor: p, win: { x, y }, ancla: { ...anclaBoton } };
+    const b = win.getBounds();
+    arrastre = {
+      cursor: p,
+      win: { x: b.x, y: b.y },
+      size: { width: b.width, height: b.height },
+      ancla: { ...anclaBoton },
+    };
   });
   ipcMain.on('3p:mover', (_e, p) => {
     if (!arrastre || !win) return;
     const dx = p.x - arrastre.cursor.x;
     const dy = p.y - arrastre.cursor.y;
-    const b = win.getBounds();
+    // El tamaño queda congelado al empezar el arrastre y se reimpone entero en
+    // cada paso: en Windows con escala != 100%, releerlo con getBounds() y
+    // mover con setPosition acumula el redondeo fisico<->DIP y la ventana
+    // crece sola mientras el boton este apretado.
+    const size = arrastre.size;
 
     // Guardada en el borde solo se sube y se baja: el costado queda fijo.
     if (modo === 'pestana') {
-      const area = areaDe(b, b);
-      const y = Math.min(
-        Math.max(arrastre.win.y + dy, area.y),
-        area.y + area.height - b.height
-      );
-      win.setPosition(b.x, Math.round(y), false);
+      const pos = { x: arrastre.win.x, y: arrastre.win.y + dy };
+      const area = areaDe(pos, size);
+      const y = Math.min(Math.max(pos.y, area.y), area.y + area.height - size.height);
+      win.setBounds({ x: arrastre.win.x, y: Math.round(y), ...size }, false);
       anclaBoton = { x: arrastre.ancla.x, y: arrastre.ancla.y + dy };
       return;
     }
 
-    const destino = encajar(
-      { x: arrastre.win.x + dx, y: arrastre.win.y + dy },
-      { width: b.width, height: b.height }
-    );
-    win.setPosition(destino.x, destino.y, false);
+    const destino = encajar({ x: arrastre.win.x + dx, y: arrastre.win.y + dy }, size);
+    win.setBounds(destino, false);
     anclaBoton = { x: arrastre.ancla.x + dx, y: arrastre.ancla.y + dy };
   });
   ipcMain.on('3p:mover-fin', () => {
@@ -472,14 +476,16 @@ function registrarIpc() {
   // La manija solo cambia el ANCHO: el alto lo manda el contenido.
   ipcMain.on('3p:redim-inicio', (_e, p) => {
     if (!win) return;
-    redim = { cursor: p, width: win.getBounds().width };
+    redim = { cursor: p, bounds: win.getBounds() };
   });
   ipcMain.on('3p:redim', (_e, p) => {
     if (!redim || !win) return;
-    const b = win.getBounds();
+    // Bounds congelados al agarrar la manija, por el mismo redondeo DIP que en
+    // 3p:mover: el alto releido en cada evento tambien deriva.
+    const b = redim.bounds;
     const area = areaDe(b, b);
     const width = Math.min(
-      Math.max(redim.width + (p.x - redim.cursor.x), PANEL_MIN.width),
+      Math.max(b.width + (p.x - redim.cursor.x), PANEL_MIN.width),
       area.x + area.width - b.x
     );
     config.panel = { width: Math.round(width) };
