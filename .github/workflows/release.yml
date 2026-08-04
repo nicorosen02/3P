@@ -45,6 +45,14 @@ jobs:
 
       - run: npm test
 
+      # La direccion y la clave del mensaje compartido entran aca, no en el
+      # codigo: el repo es publico.
+      - name: Configurar el endpoint compartido
+        run: node scripts/config-remoto.js
+        env:
+          TRESP_API: ${{ secrets.TRESP_API }}
+          TRESP_TOKEN: ${{ secrets.TRESP_TOKEN }}
+
       - name: Compilar y publicar
         run: npx electron-builder --win --publish always
         env:
@@ -63,6 +71,12 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Configurar el endpoint compartido
+        run: node scripts/config-remoto.js
+        env:
+          TRESP_API: ${{ secrets.TRESP_API }}
+          TRESP_TOKEN: ${{ secrets.TRESP_TOKEN }}
 
       - name: Compilar y publicar
         run: npx electron-builder --mac --publish always

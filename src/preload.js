@@ -19,7 +19,8 @@ contextBridge.exposeInMainWorld('tresP', {
   alto: (px) => ipcRenderer.send('3p:alto', px),
   secciones: (abiertas) => ipcRenderer.send('3p:secciones', abiertas),
   orden: (ids) => ipcRenderer.send('3p:orden', ids),
-  guardarManual: (datos) => ipcRenderer.send('3p:guardar-manual', datos),
+  // Devuelve promesa: publicar sale a la red y puede fallar.
+  guardarManual: (datos) => ipcRenderer.invoke('3p:guardar-manual', datos),
 
   moverInicio: (p) => ipcRenderer.send('3p:mover-inicio', p),
   mover: (p) => ipcRenderer.send('3p:mover', p),

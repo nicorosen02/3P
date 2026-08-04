@@ -17,6 +17,7 @@ const path = require('path');
 
 const { fetchAll } = require('./sources');
 const { fuenteManual } = require('./manual');
+const { hayRemoto, leerRemoto, publicarRemoto } = require('./remoto');
 const { MARGEN, BOTON, PESTANA, PANEL_MIN, PANEL_DEF } = require('./medidas');
 const updater = require('./updater');
 
@@ -36,6 +37,7 @@ let bordePestana = 'der'; // a que borde de la pantalla se guarda
 let anclaBoton = null; // esquina superior izquierda del boton, en pantalla
 let altoPanel = PANEL_DEF.height; // lo pide el contenido (ver '3p:alto')
 let estado = { ts: 0, fuentes: [] };
+let manualError = null; // ultimo fallo hablando con el endpoint compartido
 let cargando = false;
 let timer = null;
 let atajoActivo = null;
@@ -180,12 +182,28 @@ function ordenarFuentes(fuentes) {
   return [...fuentes].sort((a, b) => peso(a.id) - peso(b.id));
 }
 
+/**
+ * config.manual es la copia local de lo ultimo que se leyo del endpoint
+ * compartido, no algo propio de esta PC: sirve para arrancar mostrando el
+ * mensaje del dia sin esperar a la red, y para no quedarse en blanco si el
+ * endpoint no contesta.
+ */
 function componer() {
   const manual = fuenteManual(config.manual);
+  const compartida = {
+    ...manual,
+    tsCambio: manual.ts,
+    compartido: hayRemoto(),
+    autor: (config.manual && config.manual.autor) || null,
+    error: manualError,
+    // Con mensaje guardado y el endpoint caido se muestra el ultimo bueno
+    // marcado en rojo, igual que las otras fuentes.
+    viejo: Boolean(manualError && manual.ts),
+  };
   return {
     ts: estado.ts,
     cargando,
-    fuentes: ordenarFuentes([{ ...manual, tsCambio: manual.ts }, ...estado.fuentes]),
+    fuentes: ordenarFuentes([compartida, ...estado.fuentes]),
     abiertas: config.abiertas || [],
   };
 }
@@ -240,19 +258,42 @@ function fusionar(previas, nuevas) {
   });
 }
 
-async function actualizar() {
-  if (cargando) return;
-  cargando = true;
-  emitir();
+async function actualizarFuentes() {
   try {
     const fresco = await fetchAll();
     estado = { ts: fresco.ts, fuentes: fusionar(estado.fuentes, fresco.fuentes) };
   } catch (err) {
     console.error('Fallo la actualizacion:', err);
-  } finally {
-    cargando = false;
-    emitir();
   }
+}
+
+/**
+ * Relee el mensaje compartido y lo deja cacheado para el proximo arranque. El
+ * archivo se toca solo si de verdad cambio, porque esto corre cada 3 minutos.
+ */
+async function actualizarManual() {
+  if (!hayRemoto()) return;
+  try {
+    const doc = await leerRemoto();
+    manualError = null;
+    if (JSON.stringify(config.manual || null) !== JSON.stringify(doc)) {
+      config.manual = doc;
+      guardarConfig();
+    }
+  } catch (err) {
+    manualError = err.name === 'AbortError' ? 'sin respuesta' : err.message;
+    console.error('Fallo el mensaje compartido:', err.message);
+  }
+}
+
+/** Las dos mitades van en paralelo: que una falle no tapa a la otra. */
+async function actualizar() {
+  if (cargando) return;
+  cargando = true;
+  emitir();
+  await Promise.all([actualizarFuentes(), actualizarManual()]);
+  cargando = false;
+  emitir();
 }
 
 // --------------------------------------------------------------------------
@@ -416,14 +457,35 @@ function registrarIpc() {
     emitir();
   });
 
-  ipcMain.on('3p:guardar-manual', (_e, datos) => {
-    config.manual = {
+  // Publicar es para todo el grupo, asi que puede fallar: el renderer espera
+  // la respuesta y deja el editor abierto con el texto si no salio.
+  ipcMain.handle('3p:guardar-manual', async (_e, datos) => {
+    const doc = {
       texto: String((datos && datos.texto) || ''),
       titulo: String((datos && datos.titulo) || '3P').slice(0, 24) || '3P',
       ts: Date.now(),
     };
-    guardarConfig();
-    emitir();
+
+    if (!hayRemoto()) {
+      config.manual = doc;
+      guardarConfig();
+      emitir();
+      return { ok: true };
+    }
+
+    try {
+      // Se guarda lo que devuelve el servidor y no lo que mandamos: la hora la
+      // pone el, para que el "publicado hace X" sea igual en todas las PCs.
+      config.manual = await publicarRemoto(doc);
+      manualError = null;
+      guardarConfig();
+      emitir();
+      return { ok: true };
+    } catch (err) {
+      manualError = err.name === 'AbortError' ? 'sin respuesta' : err.message;
+      emitir();
+      return { ok: false, error: manualError };
+    }
   });
 
   // Arrastre: el renderer manda coordenadas de pantalla del puntero y aca se

@@ -527,6 +527,13 @@ body[data-cargando='1'] #btnRefrescar {
   color: var(--tenue);
 }
 
+.manual__compartido {
+  margin-top: 7px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--tenue);
+}
+
 .manual__editar {
   margin-top: 7px;
   padding: 3px 8px;
@@ -646,10 +653,26 @@ body[data-cargando='1'] #btnRefrescar {
   color: var(--tenue);
 }
 
+.editor__error {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--baja);
+}
+
+/* Solo aparece si publicar fallo: vacio ni siquiera ocupa el gap del flex. */
+.editor__error:empty {
+  display: none;
+}
+
 .editor__acciones {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
+}
+
+.boton-chico:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .boton-chico {

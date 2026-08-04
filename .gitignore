@@ -2,3 +2,8 @@ node_modules/
 dist/
 capturas/
 .DS_Store
+
+# Direccion y clave del endpoint compartido: las escribe el build a partir de
+# los secretos del repo (scripts/config-remoto.js). Nunca van a git, que este
+# repositorio es publico.
+src/remoto.json

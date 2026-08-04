@@ -2,7 +2,8 @@
 
 Widget flotante que se queda en primer plano sobre cualquier ventana y muestra
 la cotización del dólar de **DolarHoy**, **Infobae** y el **Banco Nación**,
-actualizada cada 3 minutos, más una cuarta fuente que cargás a mano.
+actualizada cada 3 minutos, más una cuarta fuente: el mensaje del día, que es
+**uno solo para todo el grupo** — lo carga cualquiera y le aparece a todos.
 
 Tiene tres estados:
 
@@ -43,9 +44,11 @@ con el sistema y se sale.
 | Actualizar ya | `⌘R`, el `↻` del panel, o el menú de la barra |
 | Salir | Solo desde el menú de la barra (`3P` → "Salir de 3P") |
 
-La posición, el ancho del panel, qué secciones quedaron abiertas y el mensaje
-cargado a mano se guardan en `~/Library/Application Support/3P/config.json`
-(en Windows, `%APPDATA%\3P`). Si `⌘⇧D` ya está tomado por otra app, 3P prueba
+La posición, el ancho del panel y qué secciones quedaron abiertas se guardan en
+`~/Library/Application Support/3P/config.json` (en Windows, `%APPDATA%\3P`).
+Ahí también queda una copia del último mensaje del día leído, para arrancar
+mostrándolo sin esperar a la red y no quedarse en blanco si el servidor no
+contesta; pero el mensaje **vive en el servidor**, no en el archivo. Si `⌘⇧D` ya está tomado por otra app, 3P prueba
 `⌘⌥D` y después `⌘⇧P`; el atajo que quedó activo se lee abajo en el panel y en
 el menú de la barra.
 
@@ -91,10 +94,19 @@ Tres detalles de las páginas:
 Si una fuente se cae, las otras siguen andando: la que falló muestra su último
 valor bueno marcado en rojo como `sin conexión`, en lugar de un hueco.
 
-### La cuarta fuente: el mensaje a mano
+### La cuarta fuente: el mensaje del día, compartido
 
 En la sección **3P** hay un botón para pegar el mensaje tal como llega, sin
-ordenarlo:
+ordenarlo. **Ese mensaje es uno solo para todos**: no se guarda en tu PC sino en
+un endpoint propio (repo [3p-api](https://github.com/nicorosen02/3p-api)), y
+todas las copias instaladas lo releen en la misma vuelta de 3 minutos que las
+cotizaciones. Cualquiera del grupo puede publicarlo y **gana el último que
+guarda**, así que abajo del panel se lee quién lo publicó y hace cuánto.
+
+El botón dice *Publicar* y no *Guardar* justamente por eso. Mientras el
+servidor no confirme, el editor queda abierto con el texto: si se corta la red,
+lo escrito no se pierde. Y si el endpoint no contesta, la sección muestra el
+último mensaje conocido marcado en rojo, igual que las otras fuentes.
 
 ```
 Buen dia
@@ -172,6 +184,33 @@ app. En el menú del ícono se ve en qué anda ("Estás al día", "Bajando 1.0.1
 En **macOS no hay auto-update**: `electron-updater` exige que la app esté
 firmada por Apple para aceptar el reemplazo. Ahí hay que bajar el `.dmg` nuevo.
 
+## Conectar el mensaje compartido
+
+El instalador tiene que saber a qué endpoint hablarle. Eso **no está en el
+código** —este repo es público— sino en dos secretos del repositorio, que
+`scripts/config-remoto.js` convierte en `src/remoto.json` justo antes de
+compilar (ver `.github/workflows/release.yml`).
+
+Una sola vez, después de desplegar [3p-api](https://github.com/nicorosen02/3p-api):
+
+```bash
+gh secret set TRESP_API    # https://TU-PROYECTO.vercel.app
+gh secret set TRESP_TOKEN  # la misma clave que pusiste en Vercel
+```
+
+Las dos tienen que coincidir con lo que quedó en Vercel: `TRESP_API` es la
+dirección del proyecto (sin barra al final) y `TRESP_TOKEN`, la clave del
+grupo. Recién en el **próximo release** los instaladores salen con eso adentro:
+las copias ya instaladas se actualizan solas y ahí empiezan a compartir.
+
+Sin los secretos la app compila igual y funciona como antes, con el mensaje
+guardado localmente. Es lo que pasa al clonar el repo y hacer `npm start`; para
+probar contra el servidor en desarrollo:
+
+```bash
+TRESP_API=https://TU-PROYECTO.vercel.app TRESP_TOKEN=la-clave npm start
+```
+
 ## Publicar una versión nueva
 
 El release lo compila GitHub Actions (`.github/workflows/release.yml`) cuando
@@ -226,12 +265,14 @@ Lo que sube al Release y para qué sirve:
 src/main.js              proceso principal: 3 estados, arrastre, atajo, barra de menú
 src/sources.js           lectura y parseo de las tres páginas
 src/manual.js            parseo del mensaje que se carga a mano
+src/remoto.js            lectura y publicación del mensaje compartido
 src/medidas.js           tamaños de la ventana (compartidos con el banco de pruebas)
 src/updater.js           auto-update contra GitHub Releases (solo Windows)
 src/preload.js           puente al renderer (contextIsolation activo)
 src/renderer/            interfaz: pestaña, botón y panel
 scripts/captura.js       banco de pruebas visual
 scripts/gen-icons.py     genera los íconos sin dependencias externas
+scripts/config-remoto.js mete el endpoint y la clave en el build (no en git)
 test/parsers.test.js     tests con HTML y mensajes reales
 .github/workflows/       compila y publica el Release al pushear un tag
 ```

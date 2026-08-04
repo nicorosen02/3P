@@ -141,6 +141,8 @@ function cuerpoEditor(fuente) {
     'Pegá el mensaje tal cual llega. Cada renglón que arranque con un número es una cotización (1545/1550 = compra/venta); el resto queda como nota.'
   );
 
+  const aviso = crear('div', 'editor__error');
+
   const acciones = crear('div', 'editor__acciones');
   const cancelar = crear('button', 'boton-chico', 'Cancelar');
   cancelar.addEventListener('click', () => {
@@ -148,15 +150,42 @@ function cuerpoEditor(fuente) {
     borrador = null;
     pintar();
   });
-  const guardar = crear('button', 'boton-chico boton-chico--fuerte', 'Guardar');
-  guardar.addEventListener('click', () => {
-    api.guardarManual({ titulo: borrador.titulo.trim() || '3P', texto: borrador.texto });
-    editando = false;
-    borrador = null;
+
+  const compartido = fuente.compartido;
+  const guardar = crear(
+    'button',
+    'boton-chico boton-chico--fuerte',
+    compartido ? 'Publicar' : 'Guardar'
+  );
+  // Publicar sale a la red: hasta que el servidor no confirma, el editor queda
+  // abierto con el texto. Cerrarlo antes seria perder el mensaje si falla.
+  guardar.addEventListener('click', async () => {
+    const rotulo = guardar.textContent;
+    guardar.disabled = true;
+    cancelar.disabled = true;
+    guardar.textContent = compartido ? 'Publicando…' : 'Guardando…';
+    aviso.textContent = '';
+
+    const r = await api.guardarManual({
+      titulo: borrador.titulo.trim() || '3P',
+      texto: borrador.texto,
+    });
+
+    if (r && r.ok) {
+      editando = false;
+      borrador = null;
+      pintar();
+      return;
+    }
+
+    guardar.disabled = false;
+    cancelar.disabled = false;
+    guardar.textContent = rotulo;
+    aviso.textContent = `No se pudo publicar (${(r && r.error) || 'sin respuesta'}). El texto sigue acá: probá de nuevo.`;
   });
   acciones.append(cancelar, guardar);
 
-  caja.append(titulo, texto, ayuda, acciones);
+  caja.append(titulo, texto, ayuda, aviso, acciones);
   // El foco va al texto para poder pegar de una.
   setTimeout(() => texto.focus(), 0);
   return caja;
@@ -172,22 +201,36 @@ function cuerpoFuente(fuente) {
 
   if (fuente.viejo) {
     cuerpo.append(
-      crear('div', 'fuente__nota fuente__nota--alerta', `sin conexión · ${hace(fuente.ts)}`)
+      crear(
+        'div',
+        'fuente__nota fuente__nota--alerta',
+        fuente.manual
+          ? `sin conexión · último mensaje ${hace(fuente.ts)}`
+          : `sin conexión · ${hace(fuente.ts)}`
+      )
     );
   } else if (fuente.nota) {
     cuerpo.append(crear('div', 'fuente__nota', fuente.nota));
   }
 
   if (!fuente.items.length) {
-    cuerpo.append(
-      fuente.manual
-        ? crear(
-            'div',
-            'manual__vacio',
-            'Todavía no cargaste nada. Pegá el mensaje del día y queda acá.'
-          )
-        : crear('div', 'fuente__error', `No se pudo leer: ${fuente.error || 'sin datos'}`)
-    );
+    if (fuente.manual && fuente.compartido && fuente.error) {
+      cuerpo.append(
+        crear('div', 'fuente__error', `No se pudo leer el mensaje compartido: ${fuente.error}`)
+      );
+    } else if (fuente.manual) {
+      cuerpo.append(
+        crear(
+          'div',
+          'manual__vacio',
+          fuente.compartido
+            ? 'Todavía no hay mensaje del día. Cargalo y lo ven todos.'
+            : 'Todavía no cargaste nada. Pegá el mensaje del día y queda acá.'
+        )
+      );
+    } else {
+      cuerpo.append(crear('div', 'fuente__error', `No se pudo leer: ${fuente.error || 'sin datos'}`));
+    }
   } else {
     const hayCompra = fuente.items.some((i) => i.compra != null);
     cuerpo.append(filaTitulos(hayCompra));
@@ -200,6 +243,18 @@ function cuerpoFuente(fuente) {
       for (const n of fuente.notas) notas.append(crear('div', 'nota', n));
       cuerpo.append(notas);
     }
+    // Que quede claro que esto no es una nota personal: lo que se guarda acá
+    // le reemplaza el mensaje a todo el grupo.
+    if (fuente.compartido) {
+      cuerpo.append(
+        crear(
+          'div',
+          'manual__compartido',
+          fuente.autor ? `Lo ven todos · lo publicó ${fuente.autor}` : 'Lo ven todos'
+        )
+      );
+    }
+
     const editar = crear(
       'button',
       'manual__editar',
@@ -507,6 +562,9 @@ api.alCambiarModo(({ modo, borde }) => {
 
 api.alTenerEstado((estado) => {
   ultimo = estado;
+  // Mientras se escribe el mensaje no se repinta: rearmar el textarea en medio
+  // de la edicion manda el cursor al final. Al cerrar el editor se pinta todo.
+  if (editando) return;
   pintar();
 });
 
